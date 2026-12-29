@@ -1,0 +1,49 @@
+winex11: do not cut per-pixel-alpha windows with a bounding shape.
+
+Under XWayland the area outside an X11 bounding shape turned black or kept old frames, and
+flashed when the shape changed. These windows are already transparent through their alpha
+channel, so only the input shape is set.
+
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -1594,6 +1594,7 @@
+     RECT                 *clip_rects;
+     unsigned int          clip_rect_count;
+     BOOL                  clip_by_children;
++    BOOL                  bounding_cleared; /* per-pixel alpha window: bounding shape already removed */
+ };
+ 
+ static struct x11drv_window_surface *get_x11_surface( struct window_surface *surface )
+@@ -1861,7 +1862,31 @@
+             shape_bits = 0;
+ 
+ #ifdef HAVE_LIBXSHAPE
+-        if (!shape_bits)
++        /* Wayland compositors cannot show X11 bounding shapes: the area outside turns black or keeps
++         * old frames, and it flashes whenever the shape changes. A window with per-pixel alpha does not
++         * need one, its pixels are transparent already: only limit where it takes input. */
++        if (alpha_mask && ximage->depth == 32)
++        {
++            if (!surface->bounding_cleared)
++            {
++                XShapeCombineMask( gdi_display, surface->window, ShapeBounding, 0, 0, None, ShapeSet );
++                surface->bounding_cleared = TRUE;
++            }
++            if (!shape_bits)
++                XShapeCombineMask( gdi_display, surface->window, ShapeInput, 0, 0, None, ShapeSet );
++            else
++            {
++                struct gdi_image_bits bits = {.ptr = (void *)shape_bits};
++                XVisualInfo vis = default_visual;
++                Pixmap shape;
++
++                vis.depth = 1;
++                shape = create_pixmap_from_image( 0, &vis, shape_info, &bits, DIB_RGB_COLORS );
++                XShapeCombineMask( gdi_display, surface->window, ShapeInput, surface->x_offset, surface->y_offset, shape, ShapeSet );
++                XFreePixmap( gdi_display, shape );
++            }
++        }
++        else if (!shape_bits)
+             XShapeCombineMask( gdi_display, surface->window, ShapeBounding, 0, 0, None, ShapeSet );
+         else
+         {

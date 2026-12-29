@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Open links from the normal desktop session, without Proton's libraries and environment in the way.
+command -v systemd-run >/dev/null || exec env -u LD_LIBRARY_PATH -u LD_PRELOAD /usr/bin/xdg-open "$@"
+exec systemd-run --user --collect --quiet -p KillMode=process --description="Link opened from Fusion 360" \
+  --setenv=DISPLAY="$DISPLAY" --setenv=WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+  --setenv=XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" --setenv=XDG_SESSION_TYPE="$XDG_SESSION_TYPE" \
+  --setenv=XDG_DATA_DIRS="$XDG_DATA_DIRS" /usr/bin/xdg-open "$@"

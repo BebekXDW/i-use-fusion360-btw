@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Start Fusion 360.  "fusion360 --stop" force-closes only Fusion's own Wine session.
+source "$(dirname "$(readlink -f "$0")")/env.sh"
+if [[ ${1:-} == --stop ]]; then exec "$PROTON_DIR/files/bin/wineserver" -k; fi
+D=$(fusion_dir) || { echo "Fusion360.exe not found in $WINEPREFIX (run install.sh)" >&2; exit 1; }
+A=(); for a in "$@"; do [[ -e $a ]] && a="Z:$(realpath -- "$a")"; A+=("$a"); done
+cd "$D" && exec "$PROTON_DIR/proton" run "$D/Fusion360.exe" "${A[@]}" >"$LOGS/fusion.log" 2>&1

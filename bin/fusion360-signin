@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The browser calls this with the adskidmgr: link after sign-in. The link is a login secret: never log it.
+source "$(dirname "$(readlink -f "$0")")/env.sh"
+[[ ${1:-} == adskidmgr:* ]] || { echo "expected an adskidmgr: link" >&2; exit 2; }
+I=$(find "$WINEPREFIX/drive_c" -iname AdskIdentityManager.exe -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+[[ -n $I ]] || { echo "Autodesk's sign-in program was not found" >&2; exit 1; }
+exec "$PROTON_DIR/proton" runinprefix "$I" "$1" >/dev/null 2>&1
